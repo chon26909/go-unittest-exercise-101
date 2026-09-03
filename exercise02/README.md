@@ -1,80 +1,43 @@
-# Exercise 01 — เขียน Unit Test ให้ UserService
+# Exercise 02 — External Test Package และ Error Assertion
+
+> โฟลเดอร์นี้มีเฉลยของ Exercise 01 แล้ว ส่วนโจทย์ใหม่คือวิเคราะห์ test ที่ยัง fail เรื่องการเปรียบเทียบ error เฉลยอยู่ใน Exercise 03
 
 ## เป้าหมาย
 
-ฝึกเขียน unit test สำหรับ `UserService.CreateUser` โดยใช้ **Mock Repository** เพื่อทดสอบ business logic โดยไม่ต้องมี database จริง
+ตรวจเฉลยของ validation test จาก Exercise 01 ในโครงสร้างโปรเจกต์ที่แยก `config`, `model`, `repository` และ `service` จากนั้นฝึกเขียน test จาก package ภายนอก (`service_test`) และเลือก error assertion ให้ถูกต้อง
 
 ## ไฟล์ที่เกี่ยวข้อง
 
-| ไฟล์                          | ความหมาย                                              |
-| ----------------------------- | ----------------------------------------------------- |
-| `user.go`                     | business logic ของ Service (ห้ามแก้)                  |
-| `mock_repository.go`          | Mock ของ `IUserRepository` ให้พร้อมใช้                |
-| `user_service_test.go`        | ช่องให้เติม test (TODO(student))                       |
-| `user_repository.go` (bonus)  | repo stub ฉบับเขียนเอง ถ้าอยากลอง                      |
+| ไฟล์ | หน้าที่ |
+| --- | --- |
+| `service/user_service.go` | มี `isValidEmail` และ `validateAge` ที่ต้องทดสอบ |
+| `service/export_test.go` | เปิด alias ของ unexported function ให้ test เรียกใช้ได้ และถูก compile เฉพาะตอน test |
+| `service/user_service_test.go` | มี subtest และ table-driven test สำหรับศึกษาและปรับแก้ |
+| `config/config.go` | นิยาม configuration ของอายุและช่วงเวลาลงทะเบียน |
+| `model/user.go` | นิยามข้อมูล user |
+| `repository/*.go` | นิยาม interface ของ dependency ที่ service ใช้งาน |
 
-## Business logic ที่ต้องทดสอบ: `CreateUser`
+## โจทย์
 
-```
-1. email ไม่ valid (เช่น "abc")        -> ErrInvalidEmail
-2. age < config.MinimumAge (18)        -> ErrAgeTooLow
-3. age > config.MaximumAge (50)        -> ErrAgeTooHigh
-4. email ซ้ำ (GetUserByEmail คืน user) -> errors.New("email already exist")
-5. repository คืน error                -> ส่ง error นั้นกลับมา
-6. ทุกอย่างผ่าน                        -> nil
-```
+1. รัน test ของ exercise นี้และอ่าน failure ที่เกิดขึ้น
+2. ตรวจ test ของ `isValidEmail` ว่าครอบคลุมทั้ง valid และ invalid email
+3. ตรวจ table-driven test ของ `validateAge` ให้ครอบคลุมค่าปกติ ค่าต่ำ/สูงเกินกำหนด และ boundary `18`, `50`
+4. เลือก assertion สำหรับ error ให้ตรงกับสิ่งที่ต้องการตรวจ
 
-## วิธีใช้ Mock
+## ประเด็นสำคัญเรื่อง Error
 
-```go
-repo := NewMockUserRepository()
+`errors.New("ข้อความเดียวกัน")` สองครั้งสร้าง error คนละค่า แม้ข้อความจะเหมือนกัน ดังนั้น:
 
-// GetUserByEmail คืน "ไม่มี user" (nil, nil)
-repo.On("GetUserByEmail", mock.Anything, "test@mail.com").Return(nil, nil)
+- ใช้ `assert.ErrorIs` เมื่อต้องการตรวจ sentinel error เดียวกันหรือ error chain
+- ใช้ `assert.EqualError` เมื่อต้องการตรวจเฉพาะข้อความ
+- ในกรณีนี้สามารถเทียบกับ `service.ErrAgeTooLow` และ `service.ErrAgeTooHigh` ซึ่งเป็น sentinel error จาก production code
 
-// CreateUser สำเร็จ ไม่มี error
-repo.On("CreateUser", mock.Anything, mock.Anything).Return(nil)
+เป้าหมายของข้อนี้คือเข้าใจเหตุผลที่ test fail และแก้เฉพาะ assertion/expected value ใน test ไม่ใช่แก้ business logic เมื่อทำเสร็จแล้วให้เทียบกับ `TestValidateAge` ใน Exercise 03
 
-// ถ้าอยาก simulate email ซ้ำ
-repo.On("GetUserByEmail", mock.Anything, "test@mail.com").
-    Return(&User{Email: "test@mail.com", Age: 20}, nil)
-
-// ถ้าอยาก simulate repository ทำงานผิดพลาด
-repo.On("CreateUser", mock.Anything, mock.Anything).
-    Return(errors.New("db down"))
-```
-
-## ตัวอย่างโครงสร้าง test
-
-```go
-svc := NewUserService(DefaultConfig(), repo)   // Arrange
-err := svc.CreateUser(ctx, email, age)      // Act
-assert.NoError(t, err)                      // Assert
-```
-
-## วิธีรัน test
+## วิธีรัน
 
 ```bash
-go test -v ./exercise01/
+go test -v ./exercise02/...
 ```
 
-ก่อนส่ง ตรวจให้ผ่าน:
-
-```bash
-go test ./...
-```
-
-## ตาราง test case ที่ควรครอบคลุม
-
-| # | Scenario            | Arrange หลัก                                                            | Assert           |
-| - | ------------------- | ----------------------------------------------------------------------- | ---------------- |
-| 1 | success             | `GetUserByEmail` คืน `(nil, nil)`                                        | `err == nil`     |
-| 2 | email invalid       | -                                                                       | `ErrInvalidEmail`  |
-| 3 | age too low         | -                                                                       | `ErrAgeTooLow`     |
-| 4 | age too high        | -                                                                       | `ErrAgeTooHigh`    |
-| 5 | email duplicate     | `GetUserByEmail` คืน `&User{...}`                                        | `"email already exist"` |
-| 6 | repo error          | `CreateUser` คืน `errors.New("db down")`                                 | error ตัวเดียวกัน |
-
-คำแนะนำ: กำหนดตัวแปรจัดฉาก (input, mock, expected) เป็น block เดียวกัน
-แล้วใช้ Helper เช่น `DefaultConfig()` กับ `NewMockUserRepository()` ให้เป็นนิสัย
-(จะเห็น pattern เดียวกันในข้อสอบจริง)
+แก้เฉพาะไฟล์ test; ไม่ต้องแก้ไฟล์ใต้ `config/`, `model/`, `repository/` หรือ `service/user_service.go`

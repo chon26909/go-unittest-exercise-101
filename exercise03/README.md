@@ -1,80 +1,48 @@
-# Exercise 01 — เขียน Unit Test ให้ UserService
+# Exercise 03 — Test Suite และ Dependency ที่ควบคุมไม่ได้
+
+> โฟลเดอร์นี้มีเฉลยของ Exercise 02 โดยแก้การตรวจ error และจัด test เป็น suite แล้ว โจทย์ใหม่คือ `TestAvailableRegistrationAiPassport`; เฉลยอยู่ใน Exercise 04
 
 ## เป้าหมาย
 
-ฝึกเขียน unit test สำหรับ `UserService.CreateUser` โดยใช้ **Mock Repository** เพื่อทดสอบ business logic โดยไม่ต้องมี database จริง
+ศึกษาการจัดกลุ่ม test ของ `UserService` ด้วย `testify/suite` และ shared setup จากเฉลยก่อนหน้า แล้วทดลองทดสอบ method ที่อ้างอิงเวลาปัจจุบันจาก `time.Now()` ภายใน เพื่อค้นหาว่า dependency ที่ควบคุมไม่ได้ทำให้ unit test ยากอย่างไร
 
 ## ไฟล์ที่เกี่ยวข้อง
 
-| ไฟล์                          | ความหมาย                                              |
-| ----------------------------- | ----------------------------------------------------- |
-| `user.go`                     | business logic ของ Service (ห้ามแก้)                  |
-| `mock_repository.go`          | Mock ของ `IUserRepository` ให้พร้อมใช้                |
-| `user_service_test.go`        | ช่องให้เติม test (TODO(student))                       |
-| `user_repository.go` (bonus)  | repo stub ฉบับเขียนเอง ถ้าอยากลอง                      |
+| ไฟล์ | หน้าที่ |
+| --- | --- |
+| `service/user_service.go` | มี validation และ logic ตรวจเวลาลงทะเบียน |
+| `service/export_test.go` | เปิด alias ของ unexported validation functions เฉพาะตอน test |
+| `service/user_service_test.go` | ตัวอย่าง `suite.Suite`, `SetupSuite` และ test ที่ต้องเติม |
+| `config/config.go` | กำหนดอายุ `18–50` และช่วงเวลาลงทะเบียน `09:00:00–10:00:00` ใน test |
+| `repository/user_db.go` | interface ที่ constructor ของ service ต้องการ |
 
-## Business logic ที่ต้องทดสอบ: `CreateUser`
+## แนวคิดของ Test Suite
 
-```
-1. email ไม่ valid (เช่น "abc")        -> ErrInvalidEmail
-2. age < config.MinimumAge (18)        -> ErrAgeTooLow
-3. age > config.MaximumAge (50)        -> ErrAgeTooHigh
-4. email ซ้ำ (GetUserByEmail คืน user) -> errors.New("email already exist")
-5. repository คืน error                -> ส่ง error นั้นกลับมา
-6. ทุกอย่างผ่าน                        -> nil
-```
+`UserServiceTestSuite` ฝัง `suite.Suite` และใช้ `SetupSuite` เตรียม config ร่วมกันหนึ่งครั้ง ก่อนให้ `suite.Run` ค้นหา method ที่ขึ้นต้นด้วย `Test`
 
-## วิธีใช้ Mock
+ในแต่ละ test ยังสามารถใช้ `s.T().Run(...)` เพื่อสร้าง subtest และใช้ assertion ผ่าน `s.NoError`, `s.EqualError` หรือ `s.Assert()` ได้
 
-```go
-repo := NewMockUserRepository()
+## โจทย์
 
-// GetUserByEmail คืน "ไม่มี user" (nil, nil)
-repo.On("GetUserByEmail", mock.Anything, "test@mail.com").Return(nil, nil)
+1. เปรียบเทียบ `TestValidateAge` กับ Exercise 02 เพื่อดูวิธีแก้ error assertion
+2. ศึกษาการย้าย test ของ email และ age validation เข้ามาอยู่ใน suite
+3. เติม `TestAvailableRegistrationAiPassport`
+4. สร้าง dependency ที่ทำให้เรียก `NewUserService` ได้ โดยไม่ต้องมี database จริง
+5. วิเคราะห์ว่าทำไม test ช่วง `09:00:00–10:00:00` จึงควบคุมผลลัพธ์ได้ยาก เมื่อ method เรียก `time.Now()` เอง
 
-// CreateUser สำเร็จ ไม่มี error
-repo.On("CreateUser", mock.Anything, mock.Anything).Return(nil)
+## พฤติกรรมของช่วงเวลา
 
-// ถ้าอยาก simulate email ซ้ำ
-repo.On("GetUserByEmail", mock.Anything, "test@mail.com").
-    Return(&User{Email: "test@mail.com", Age: 20}, nil)
+- เวลาเริ่มต้นถือว่าเปิดให้ลงทะเบียน
+- เวลาหลังจุดเริ่มต้นและก่อนเวลาสิ้นสุดถือว่าเปิด
+- เวลาสิ้นสุดและเวลานอกช่วงถือว่าปิด
+- config เวลาที่ parse ไม่ได้ต้องคืน error
 
-// ถ้าอยาก simulate repository ทำงานผิดพลาด
-repo.On("CreateUser", mock.Anything, mock.Anything).
-    Return(errors.New("db down"))
-```
+Exercise นี้เน้นให้เห็นปัญหา testability ก่อน ส่วน Exercise 04 จะแสดงเฉลยด้วยการทำให้ test กำหนดเวลาเองได้
 
-## ตัวอย่างโครงสร้าง test
-
-```go
-svc := NewUserService(DefaultConfig(), repo)   // Arrange
-err := svc.CreateUser(ctx, email, age)      // Act
-assert.NoError(t, err)                      // Assert
-```
-
-## วิธีรัน test
+## วิธีรัน
 
 ```bash
-go test -v ./exercise01/
+go test -v ./exercise03/...
 ```
 
-ก่อนส่ง ตรวจให้ผ่าน:
-
-```bash
-go test ./...
-```
-
-## ตาราง test case ที่ควรครอบคลุม
-
-| # | Scenario            | Arrange หลัก                                                            | Assert           |
-| - | ------------------- | ----------------------------------------------------------------------- | ---------------- |
-| 1 | success             | `GetUserByEmail` คืน `(nil, nil)`                                        | `err == nil`     |
-| 2 | email invalid       | -                                                                       | `ErrInvalidEmail`  |
-| 3 | age too low         | -                                                                       | `ErrAgeTooLow`     |
-| 4 | age too high        | -                                                                       | `ErrAgeTooHigh`    |
-| 5 | email duplicate     | `GetUserByEmail` คืน `&User{...}`                                        | `"email already exist"` |
-| 6 | repo error          | `CreateUser` คืน `errors.New("db down")`                                 | error ตัวเดียวกัน |
-
-คำแนะนำ: กำหนดตัวแปรจัดฉาก (input, mock, expected) เป็น block เดียวกัน
-แล้วใช้ Helper เช่น `DefaultConfig()` กับ `NewMockUserRepository()` ให้เป็นนิสัย
-(จะเห็น pattern เดียวกันในข้อสอบจริง)
+เริ่มจากเติม test และบันทึกข้อจำกัดที่พบ โดยยังไม่ควรเปิด Exercise 04 จนกว่าจะได้ลองออกแบบแนวทางควบคุมเวลาด้วยตัวเอง

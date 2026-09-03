@@ -1,80 +1,60 @@
-# Exercise 01 — เขียน Unit Test ให้ UserService
+# Exercise 04 — เฉลย Time Test และโจทย์ Repository Stub
+
+> โฟลเดอร์นี้มีเฉลยของ Exercise 03 โดยส่งเวลาเข้า method และใช้ dummy repository แล้ว โจทย์ใหม่คือเขียน test กรณีลงทะเบียนสำเร็จด้วย stub; เฉลยอยู่ใน Exercise 05
 
 ## เป้าหมาย
 
-ฝึกเขียน unit test สำหรับ `UserService.CreateUser` โดยใช้ **Mock Repository** เพื่อทดสอบ business logic โดยไม่ต้องมี database จริง
+ศึกษาวิธีทำ time-based test ให้ได้ผลเดิมทุกครั้งจากเฉลยของ Exercise 03 จากนั้นฝึกสร้าง repository stub เพื่อทดสอบ `RegisterNewUser` โดยไม่ใช้ database จริง
 
 ## ไฟล์ที่เกี่ยวข้อง
 
-| ไฟล์                          | ความหมาย                                              |
-| ----------------------------- | ----------------------------------------------------- |
-| `user.go`                     | business logic ของ Service (ห้ามแก้)                  |
-| `mock_repository.go`          | Mock ของ `IUserRepository` ให้พร้อมใช้                |
-| `user_service_test.go`        | ช่องให้เติม test (TODO(student))                       |
-| `user_repository.go` (bonus)  | repo stub ฉบับเขียนเอง ถ้าอยากลอง                      |
+| ไฟล์ | หน้าที่ |
+| --- | --- |
+| `service/user_service.go` | รับเวลาจาก caller และมี `RegisterNewUser` สำหรับโจทย์ใหม่ |
+| `service/user_service_test.go` | มีเฉลย time-based test และ `DummyUserRepository` |
+| `config/config.go` | เก็บช่วงเวลาเปิด–ปิดและช่วงอายุ |
+| `repository/user_db.go` | interface ที่ dummy ต้อง implement |
 
-## Business logic ที่ต้องทดสอบ: `CreateUser`
+## เฉลยจาก Exercise 03
 
-```
-1. email ไม่ valid (เช่น "abc")        -> ErrInvalidEmail
-2. age < config.MinimumAge (18)        -> ErrAgeTooLow
-3. age > config.MaximumAge (50)        -> ErrAgeTooHigh
-4. email ซ้ำ (GetUserByEmail คืน user) -> errors.New("email already exist")
-5. repository คืน error                -> ส่ง error นั้นกลับมา
-6. ทุกอย่างผ่าน                        -> nil
-```
+`AvailableRegistrationAiPassport` รับ `now time.Time` จาก caller จึงกำหนดเวลาใน test ได้ และมี test ครอบคลุมทั้งช่วงที่เปิด/ปิดกับ parse error โดยใช้ `DummyUserRepository` เติม dependency ที่ method นี้ไม่ได้เรียกใช้งาน
 
-## วิธีใช้ Mock
+กรณีที่ควรศึกษาและเพิ่มเป็น boundary cases ได้แก่:
 
-```go
-repo := NewMockUserRepository()
+| กรณี | ผลลัพธ์ |
+| --- | --- |
+| ตรงเวลาเริ่มต้น | `true`, ไม่มี error |
+| อยู่ภายในช่วง | `true`, ไม่มี error |
+| ก่อนเวลาเริ่มต้น | `false`, ไม่มี error |
+| ตรงเวลาสิ้นสุด | `false`, ไม่มี error |
+| หลังเวลาสิ้นสุด | `false`, ไม่มี error |
+| `AvailableFrom` ผิดรูปแบบ | `false` และมี parse error |
+| `AvailableTo` ผิดรูปแบบ | `false` และมี parse error |
 
-// GetUserByEmail คืน "ไม่มี user" (nil, nil)
-repo.On("GetUserByEmail", mock.Anything, "test@mail.com").Return(nil, nil)
+เวลาใน config ใช้รูปแบบ `HH:MM:SS` เช่น `09:00:00`
 
-// CreateUser สำเร็จ ไม่มี error
-repo.On("CreateUser", mock.Anything, mock.Anything).Return(nil)
+## ทำไมต้องใช้ Dummy Repository
 
-// ถ้าอยาก simulate email ซ้ำ
-repo.On("GetUserByEmail", mock.Anything, "test@mail.com").
-    Return(&User{Email: "test@mail.com", Age: 20}, nil)
+Constructor ต้องรับ `IUserRepository` แต่ method ตรวจช่วงเวลาไม่ได้เรียก repository เลย จึงใช้ `DummyUserRepository` ที่ implement interface แบบง่าย ๆ เพื่อให้สร้าง service ได้ โดย test ยังโฟกัสเฉพาะ time logic
 
-// ถ้าอยาก simulate repository ทำงานผิดพลาด
-repo.On("CreateUser", mock.Anything, mock.Anything).
-    Return(errors.New("db down"))
-```
+การกำหนดวันและเวลาแบบตายตัวด้วย `time.Date` ทำให้ test ไม่ขึ้นกับเวลาที่เครื่องกำลังรันอยู่ และไม่เกิด flaky test จาก `time.Now()`
 
-## ตัวอย่างโครงสร้าง test
+## โจทย์ของ Exercise 04
 
-```go
-svc := NewUserService(DefaultConfig(), repo)   // Arrange
-err := svc.CreateUser(ctx, email, age)      // Act
-assert.NoError(t, err)                      // Assert
-```
+เขียน unit test กรณี `RegisterNewUser` สำเร็จ โดย:
 
-## วิธีรัน test
+1. สร้าง stub ที่ implement `repository.IUserRepository`
+2. ให้ `GetUserByEmail` คืนผลว่าไม่พบ user และไม่มี error
+3. ให้ `CreateUser` สำเร็จโดยคืน `nil`
+4. สร้าง service ด้วย config และ stub
+5. เรียก `RegisterNewUser` ด้วย email/age ที่ถูกต้อง แล้วตรวจว่าไม่คืน error
+
+หากต้องการทำเพิ่ม ให้ stub บันทึก `model.User` ที่ได้รับ เพื่อตรวจว่า service ส่ง email และ age ไปยัง `CreateUser` ถูกต้อง
+
+## วิธีรัน
 
 ```bash
-go test -v ./exercise01/
+go test -v ./exercise04/...
 ```
 
-ก่อนส่ง ตรวจให้ผ่าน:
-
-```bash
-go test ./...
-```
-
-## ตาราง test case ที่ควรครอบคลุม
-
-| # | Scenario            | Arrange หลัก                                                            | Assert           |
-| - | ------------------- | ----------------------------------------------------------------------- | ---------------- |
-| 1 | success             | `GetUserByEmail` คืน `(nil, nil)`                                        | `err == nil`     |
-| 2 | email invalid       | -                                                                       | `ErrInvalidEmail`  |
-| 3 | age too low         | -                                                                       | `ErrAgeTooLow`     |
-| 4 | age too high        | -                                                                       | `ErrAgeTooHigh`    |
-| 5 | email duplicate     | `GetUserByEmail` คืน `&User{...}`                                        | `"email already exist"` |
-| 6 | repo error          | `CreateUser` คืน `errors.New("db down")`                                 | error ตัวเดียวกัน |
-
-คำแนะนำ: กำหนดตัวแปรจัดฉาก (input, mock, expected) เป็น block เดียวกัน
-แล้วใช้ Helper เช่น `DefaultConfig()` กับ `NewMockUserRepository()` ให้เป็นนิสัย
-(จะเห็น pattern เดียวกันในข้อสอบจริง)
+โจทย์ใหม่นี้ทำได้ในไฟล์ test โดยไม่ต้องแก้ production code เมื่อเสร็จแล้วจึงเปรียบเทียบแนวทางสร้าง stub กับ Exercise 05
