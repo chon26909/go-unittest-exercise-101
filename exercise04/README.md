@@ -59,11 +59,11 @@
 go test -v ./exercise04/...
 ```
 
-โจทย์ใหม่นี้ทำได้ในไฟล์ test โดยไม่ต้องแก้ production code เมื่อเสร็จแล้วจึงเปรียบเทียบแนวทางสร้าง stub กับ Exercise 05
+เพิ่ม test ในไฟล์ test โดยยังไม่ต้องแก้ production code แล้วเปรียบเทียบผลและแนวทางสร้าง stub กับ Exercise 05
 
 ## สถานะเริ่มต้นและเกณฑ์สำเร็จ
 
-Test เดิมครอบคลุมเวลาในช่วง ก่อนเปิด และ parse error ของเวลาเริ่ม/สิ้นสุด แต่ยังไม่มี test ของ `RegisterNewUser` ให้เพิ่ม success test โดยใช้ stub คืน `&model.User{}, nil` แล้วคาดหวัง `NoError` หาก test ไม่ผ่าน ให้บันทึก actual error และวิเคราะห์เงื่อนไขตรวจ email ซ้ำก่อนดูเฉลยใน Exercise 05 ไม่ต้องเปลี่ยน stub ให้คืน nil เพื่อทำให้ test ผ่าน
+Test เดิมครอบคลุมเวลาในช่วง ก่อนเปิด และ parse error ของเวลาเริ่ม/สิ้นสุด แต่ยังไม่มี test ของ `RegisterNewUser` ถือว่าทำโจทย์ครบเมื่อเพิ่ม success test ด้วย stub ที่คืน `&model.User{}, nil` คาดหวัง `NoError` และอธิบาย error ที่เกิดจากเงื่อนไขตรวจ email ซ้ำได้ test ใหม่นี้จะยังไม่ผ่านใน snapshot นี้ ให้ดูการแก้ไขใน Exercise 05 โดยไม่เปลี่ยน stub ให้คืน nil เพื่อทำให้ test ผ่าน
 
 ใน Exercise 05 method ลงทะเบียนเปลี่ยนชื่อเป็น `RegisterUser` และมีเฉลย success test ด้วย stub จากนั้นให้เพิ่ม test email ซ้ำด้วย stub แยกอีกตัวเพื่อเห็นโค้ดที่ต้องเพิ่มสำหรับแต่ละ case ส่วน manual mock เป็นโจทย์ของ Exercise 06
 

@@ -41,7 +41,13 @@
 
 แนะนำให้ทำตามลำดับ เพราะแต่ละ exercise ต่อยอดจากแนวคิดของข้อก่อนหน้า
 
-## วิธีรัน Test
+## เตรียมเครื่องมือและรัน Test
+
+ติดตั้ง Go เวอร์ชัน 1.26.5 หรือใหม่กว่าตาม `go.mod` แล้วดาวน์โหลด dependencies จาก root ของ repository:
+
+```bash
+go mod download
+```
 
 รันเฉพาะ exercise ที่กำลังทำ:
 
@@ -67,7 +73,7 @@ go test ./...
 สถานะของ snapshot เริ่มต้น:
 
 - Exercise 01 และ 03 มี test ที่ยังไม่ได้เติม Act/Assert แม้คำสั่งจะผ่านก็ยังไม่ถือว่าทำโจทย์เสร็จ
-- Exercise 04 มีบั๊กตรวจ email ซ้ำที่ success test ด้วย stub จะช่วยค้นพบ เฉลยอยู่ใน Exercise 05
+- Exercise 04 ยังไม่มี success test ของการลงทะเบียน เมื่อเพิ่ม test ด้วย stub ตามโจทย์ test จะพบข้อผิดพลาดในการตรวจ email ซ้ำ ให้บันทึกและวิเคราะห์ผลก่อนดูเฉลยใน Exercise 05
 - Exercise 02 มี error assertion ที่ต้องแก้ ส่วน Exercise 05 มี success test ที่ผ่านแล้ว และให้เติม duplicate-email test ด้วย stub แยกก่อนเริ่ม manual mock ใน Exercise 06
 - Exercise 06 และ 07 มีเฉลยข้อก่อนหน้าที่รันผ่าน พร้อม TODO test ที่ skip สำหรับโจทย์ใหม่ ให้ทำตาม README แล้วลบ skip เมื่อทำครบ
 - Completed เป็นเฉลยสุดท้าย ทุก test ต้องผ่านและไม่มี TODO skip
