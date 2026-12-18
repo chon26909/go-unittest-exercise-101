@@ -1,54 +1,48 @@
-# Exercise 05 — Repository Stub และ Service Test
+# Exercise 05 — Success และโจทย์ Email ซ้ำด้วย Stub แยก
 
-> โฟลเดอร์นี้มีเฉลยของ Exercise 04 ในรูป `StubUserRepository` และ test กรณีลงทะเบียนสำเร็จ พร้อมความเปลี่ยนแปลงใหม่ที่ทำให้ test พบ nil pointer panic ไม่มี Exercise 06 หรือเฉลยถัดไปใน repository นี้
+> มีเฉลย Exercise 04: แก้เงื่อนไขตรวจ email ซ้ำให้ success test ผ่าน โจทย์ใหม่คือเพิ่ม test function สำหรับ email ซ้ำด้วย stub อีกตัว เฉลยอยู่ใน Exercise 06 ก่อนเริ่มโจทย์ manual mock
 
 ## เป้าหมาย
 
-ตรวจแนวทางใช้ stub จากเฉลยของ Exercise 04 แล้วฝึกทดสอบ `UserService.RegisterUser` เพิ่มเติม โดยใช้ผลจาก test วิเคราะห์ความไม่สอดคล้องระหว่าง contract ของ repository กับ service
+ฝึกสร้าง stub แยกตามพฤติกรรม โดยคง stub ของ success ไว้ แล้วเห็นโค้ดที่ต้องเพิ่มเมื่อมีหลาย case
 
 ## ไฟล์ที่เกี่ยวข้อง
 
 | ไฟล์ | หน้าที่ |
 | --- | --- |
-| `service/user_service.go` | ตรวจ email, อายุ, email ซ้ำ และสร้าง user |
-| `service/user_service_test.go` | มี `StubUserRepository` และ test กรณีลงทะเบียนสำเร็จ |
-| `repository/user_db.go` | นิยาม `IUserRepository` ที่ stub ต้อง implement |
-| `model/user.go` | นิยามข้อมูลที่ส่งเข้า repository |
-| `config/config.go` | กำหนดช่วงอายุและเวลาลงทะเบียน |
+| `service/user_service_test.go` | success test ที่ผ่านแล้ว และโครง `TestRegisterUser_DuplicateEmail` ให้เติม |
+| `service/user_service.go` | เฉลยตรวจ email ซ้ำใน `RegisterUser` ซึ่งเปลี่ยนชื่อจาก `RegisterNewUser` |
+| `repository/user_db.go` | interface ที่ stub ใหม่ต้อง implement |
 
-## ลำดับการทำงานของ `RegisterUser`
+## เฉลยบั๊กจาก Exercise 04
 
-1. ตรวจรูปแบบ email
-2. ตรวจว่าอายุอยู่ในช่วงที่กำหนด
-3. เรียก `GetUserByEmail` เพื่อตรวจ email ซ้ำ
-4. สร้าง `model.User`
-5. เรียก `CreateUser` และส่ง error จาก repository กลับไปยัง caller
+Stub ของ success คืน `&model.User{}` ซึ่งเป็น pointer ที่ไม่ใช่ nil แต่ไม่มี email เงื่อนไข `if userExist != nil` ใน Exercise 04 จึงมองว่า email ซ้ำ ข้อนี้แก้เป็น `if userExist.Email == email` ทำให้ `TestRegisterUser_Success` ผ่านแล้ว
 
-## โจทย์
+Contract ของบทเรียนกำหนดว่าเมื่อ lookup ไม่มี error ต้องคืน user ที่ไม่ใช่ nil: ใช้ user ว่างเมื่อไม่พบข้อมูล และคืนข้อมูล user จริงเมื่อพบ email
 
-เริ่มจากรัน test กรณีสำเร็จที่เป็นเฉลยของข้อก่อนหน้า วิเคราะห์ panic ที่พบ แล้วเพิ่มกรณีสำคัญ:
+## โจทย์และวิธีทำ
 
-| กรณี | พฤติกรรมที่คาดหวัง |
-| --- | --- |
-| email ไม่ถูกต้อง | คืน `ErrInvalidEmail` และไม่เรียกสร้าง user |
-| อายุต่ำ/สูงเกินกำหนด | คืน validation error และไม่เรียก repository |
-| `GetUserByEmail` คืน error | ส่ง error เดิมกลับ |
-| พบ user ที่ใช้ email เดียวกัน | คืน `email already exist` |
-| ไม่พบ user และ `CreateUser` สำเร็จ | คืน `nil` |
-| `CreateUser` คืน error | ส่ง error เดิมกลับ |
+1. รัน `TestRegisterUser_Success` เพื่อยืนยันว่า success ผ่านด้วย `StubUserRepository` เดิม
+2. สร้าง `StubDuplicateEmailRepository` แยกอีกตัวในไฟล์ test โดย implement `repository.IUserRepository` ให้ครบ
+3. ให้ `GetUserByEmail` คืน user ที่มี email เดียวกับ email ที่ส่งมาลงทะเบียน พร้อม error เป็น nil
+4. เติม `TestRegisterUser_DuplicateEmail` โดยสร้าง service ด้วย stub ใหม่ เรียก `RegisterUser` ด้วย email และอายุที่ถูกต้อง แล้วใช้ `assert.EqualError` ตรวจข้อความ `email already exist`
+5. ลบ `t.Skip` เมื่อเติมครบ และรันทั้ง success กับ duplicate-email tests เพื่อยืนยันว่าไม่กระทบกัน
 
-Stub อาจเก็บค่าที่ method ได้รับและกำหนดผลลัพธ์แต่ละ method ได้ เพื่อให้ test ตรวจทั้ง output, interaction และข้อมูล `model.User` ที่ service ส่งไปสร้าง
+อย่าเปลี่ยน `StubUserRepository` เดิมให้คืน email ซ้ำ เพราะจะทำให้ success case เสีย และไม่ต้องเปลี่ยน production code หรือใช้ mock framework ในข้อนี้
 
-## จุดสังเกตจาก Test ปัจจุบัน
+## ทำไมบทถัดไปจึงใช้ Manual Mock
 
-`StubUserRepository.GetUserByEmail` คืน `nil, nil` เพื่อสื่อว่าไม่พบ user แต่ `RegisterUser` อ่าน field `Email` จากผลลัพธ์ทันที ทำให้กรณี success เกิด nil pointer panic
+เพียงเพิ่ม case email ซ้ำก็ต้องมี stub อีก struct และ implement method ของ interface ซ้ำ เมื่อ case เพิ่มขึ้นจะมีโค้ดให้ดูแลมากขึ้น Exercise 06 จึงให้ต่อยอดด้วย manual mock เพื่อกำหนดผลลัพธ์และ expectation แยกแต่ละ case รวมถึงตรวจ argument และจำนวนครั้ง
 
-นี่คือสิ่งที่ unit test ช่วยค้นพบ: test double และ production code เข้าใจ contract ไม่ตรงกัน ให้บันทึกสาเหตุและแนวทางแก้ที่ถูกต้องตาม contract ที่ทีมกำหนด ก่อนเปลี่ยน implementation ในขั้นถัดไปของ workshop
+## วิธีรันและเกณฑ์สำเร็จ
 
-## วิธีรัน
+รันจาก root ของ repository:
 
 ```bash
 go test -v ./exercise05/...
+go test -v ./exercise05/service -run 'TestUserServiceTestSuite/TestRegisterUser'
 ```
 
-สำหรับ exercise นี้ให้ใช้ test/stub อธิบายปัญหาและเสนอ contract ที่ชัดเจนก่อน เนื่องจากไม่มี exercise ถัดไปให้ดูเฉลย การแก้ production code ให้ทำเมื่อผู้สอนกำหนดขอบเขตเพิ่มเติม
+เริ่มต้น success test ผ่าน ส่วน duplicate-email test ยัง skip ถือว่าทำครบเมื่อใช้ stub แยกอีกตัว ทดสอบ email ซ้ำผ่าน ลบ skip แล้ว และ success test ยังผ่าน
+
+[ก่อนหน้า: Exercise 04](../exercise04/README.md) · [กลับหน้าหลัก](../README.md) · [ถัดไป: Exercise 06](../exercise06/README.md)

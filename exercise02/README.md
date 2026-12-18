@@ -36,8 +36,18 @@
 
 ## วิธีรัน
 
+รันจาก root ของ repository:
+
 ```bash
 go test -v ./exercise02/...
 ```
 
 แก้เฉพาะไฟล์ test; ไม่ต้องแก้ไฟล์ใต้ `config/`, `model/`, `repository/` หรือ `service/user_service.go`
+
+## สถานะเริ่มต้นและเกณฑ์สำเร็จ
+
+`TestValidateAge` ใช้ `assert.ErrorIs` เทียบกับ error ที่สร้างใหม่ ทำให้กรณีอายุ 17 และ 51 ไม่ผ่าน ถือว่าทำเสร็จเมื่อ test ทุกกรณีผ่านและอธิบายได้ว่าการตรวจ sentinel error ต่างจากการตรวจข้อความอย่างไร โดยกรณีที่คาดว่าไม่มี error ควรตรวจด้วย `assert.NoError`
+
+เฉลยใน Exercise 03 ใช้ `NoError` สำหรับกรณีสำเร็จและ `EqualError` สำหรับข้อความ error ส่วน `featureFlagRepo` ที่มีใน constructor ของ snapshot นี้ยังไม่เกี่ยวกับโจทย์ validation และไม่ต้องสร้าง service เพื่อเรียก alias ใน `export_test.go`
+
+[ก่อนหน้า: Exercise 01](../exercise01/README.md) · [กลับหน้าหลัก](../README.md) · [ถัดไป: Exercise 03](../exercise03/README.md)

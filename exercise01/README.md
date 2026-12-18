@@ -21,6 +21,8 @@
 
 Function นี้เป็น unexported function หากต้องการเรียกโดยตรงจาก test ให้พิจารณาความแตกต่างระหว่าง package `exercise01` กับ `exercise01_test`
 
+โครง test ปัจจุบันใช้ `exercise01_test` จึงเรียก unexported function โดยตรงไม่ได้ เลือกเปลี่ยน test เป็น package `exercise01` หรือเพิ่ม `export_test.go` ใน package `exercise01` เพื่อเปิด alias ให้ external test package โดยไม่ต้องเปลี่ยน production function เป็น exported
+
 ### 2. `validateAge`
 
 เติม table-driven test โดยกำหนดช่วงอายุ `18–50` และครอบคลุมอย่างน้อย:
@@ -43,8 +45,16 @@ Function นี้เป็น unexported function หากต้องกา�
 
 ## วิธีรัน
 
+รันจาก root ของ repository:
+
 ```bash
 go test -v ./exercise01
 ```
 
 โจทย์หลักอยู่ที่ `user_service_test.go`; ใช้ `user_service.go` สำหรับอ่านพฤติกรรมที่ต้องทดสอบ เมื่อทำเสร็จแล้วจึงเปรียบเทียบกับเฉลยใน Exercise 02
+
+## สถานะเริ่มต้นและเกณฑ์สำเร็จ
+
+Test ปัจจุบันยังไม่มี Act และ Assert จึงอาจรันผ่านทั้งที่ยังไม่ได้ทดสอบพฤติกรรมใด ถือว่าทำเสร็จเมื่อเรียก function จริงและตรวจผลครบทั้ง email และกรณีอายุในตาราง โดยไม่ต้องแก้ business logic
+
+[กลับหน้าหลัก](../README.md) · [ถัดไป: Exercise 02](../exercise02/README.md)

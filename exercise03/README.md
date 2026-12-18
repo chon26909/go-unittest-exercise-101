@@ -1,4 +1,4 @@
-# Exercise 03 — Test Suite และ Dependency ที่ควบคุมไม่ได้
+# Exercise 03 — Test Suite, Dummy และ Dependency เรื่องเวลา
 
 > โฟลเดอร์นี้มีเฉลยของ Exercise 02 โดยแก้การตรวจ error และจัด test เป็น suite แล้ว โจทย์ใหม่คือ `TestAvailableRegistrationAiPassport`; เฉลยอยู่ใน Exercise 04
 
@@ -13,7 +13,7 @@
 | `service/user_service.go` | มี validation และ logic ตรวจเวลาลงทะเบียน |
 | `service/export_test.go` | เปิด alias ของ unexported validation functions เฉพาะตอน test |
 | `service/user_service_test.go` | ตัวอย่าง `suite.Suite`, `SetupSuite` และ test ที่ต้องเติม |
-| `config/config.go` | กำหนดอายุ `18–50` และช่วงเวลาลงทะเบียน `09:00:00–10:00:00` ใน test |
+| `config/config.go` | นิยาม config; ค่าอายุ `18–50` และเวลา `09:00:00–10:00:00` ถูกกำหนดใน `SetupSuite` ของไฟล์ test |
 | `repository/user_db.go` | interface ที่ constructor ของ service ต้องการ |
 
 ## แนวคิดของ Test Suite
@@ -27,8 +27,16 @@
 1. เปรียบเทียบ `TestValidateAge` กับ Exercise 02 เพื่อดูวิธีแก้ error assertion
 2. ศึกษาการย้าย test ของ email และ age validation เข้ามาอยู่ใน suite
 3. เติม `TestAvailableRegistrationAiPassport`
-4. สร้าง dependency ที่ทำให้เรียก `NewUserService` ได้ โดยไม่ต้องมี database จริง
+4. สร้าง `DummyUserRepository` ที่ implement `repository.IUserRepository` เพื่อให้เรียก `NewUserService` ได้ โดยไม่ต้องมี database จริง
 5. วิเคราะห์ว่าทำไม test ช่วง `09:00:00–10:00:00` จึงควบคุมผลลัพธ์ได้ยาก เมื่อ method เรียก `time.Now()` เอง
+
+Constructor ของข้อนี้คือ `NewUserService(cfg, userRepo)` และ method คืน `(bool, error)` ต่างจาก Exercise 02 ที่มี feature flag dependency และคืนเฉพาะ `bool` ใช้ dummy ที่ implement `repository.IUserRepository` เพื่อเติม dependency โดยไม่เชื่อมต่อ database
+
+## ทำไมต้องใช้ Dummy Repository
+
+Constructor ต้องรับ `IUserRepository` แต่ `AvailableRegistrationAiPassport` ไม่ได้เรียก repository จึงใช้ dummy เติม dependency ให้สร้าง service ได้ โดยไม่ต้องกำหนดพฤติกรรมสำหรับการค้นหาหรือสร้าง user
+
+สร้าง `DummyUserRepository` ในไฟล์ test และ implement ทั้ง `GetUserByEmail` กับ `CreateUser` ให้ครบตาม interface ค่าที่คืนจาก method เหล่านี้ไม่ใช่ประเด็นของ time test เพราะไม่ควรถูกเรียกในพฤติกรรมที่กำลังทดสอบ ส่วน stub ใน Exercise 04 จะใช้กำหนดผลลัพธ์ของ repository ที่ service เรียกจริง
 
 ## พฤติกรรมของช่วงเวลา
 
@@ -41,8 +49,18 @@ Exercise นี้เน้นให้เห็นปัญหา testability �
 
 ## วิธีรัน
 
+รันจาก root ของ repository:
+
 ```bash
 go test -v ./exercise03/...
 ```
 
 เริ่มจากเติม test และบันทึกข้อจำกัดที่พบ โดยยังไม่ควรเปิด Exercise 04 จนกว่าจะได้ลองออกแบบแนวทางควบคุมเวลาด้วยตัวเอง
+
+## สถานะเริ่มต้นและเกณฑ์สำเร็จ
+
+Validation tests มี assertion แล้ว แต่ `TestAvailableRegistrationAiPassport` ยังไม่มี Act และ Assert จึงอาจรันผ่านทั้งที่ยังไม่ได้ตรวจช่วงเวลา ถือว่าทำครบเมื่อเติมการเรียก method ตรวจผลและ error พร้อมอธิบายได้ว่าทำไมการคาดหวัง `true` แบบตายตัวจึงใช้ไม่ได้ทุกเวลาที่รัน
+
+ข้อนี้เริ่มจากเติม test เพื่อสำรวจข้อจำกัด ส่วนแนวทางปรับ production code ให้รับเวลาจาก caller อยู่ใน Exercise 04
+
+[ก่อนหน้า: Exercise 02](../exercise02/README.md) · [กลับหน้าหลัก](../README.md) · [ถัดไป: Exercise 04](../exercise04/README.md)

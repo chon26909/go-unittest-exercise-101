@@ -13,7 +13,7 @@
 | `service/user_service.go` | รับเวลาจาก caller และมี `RegisterNewUser` สำหรับโจทย์ใหม่ |
 | `service/user_service_test.go` | มีเฉลย time-based test และ `DummyUserRepository` |
 | `config/config.go` | เก็บช่วงเวลาเปิด–ปิดและช่วงอายุ |
-| `repository/user_db.go` | interface ที่ dummy ต้อง implement |
+| `repository/user_db.go` | interface ที่ dummy และ stub ต้อง implement |
 
 ## เฉลยจาก Exercise 03
 
@@ -33,9 +33,9 @@
 
 เวลาใน config ใช้รูปแบบ `HH:MM:SS` เช่น `09:00:00`
 
-## ทำไมต้องใช้ Dummy Repository
+## ทบทวน Dummy จาก Exercise 03
 
-Constructor ต้องรับ `IUserRepository` แต่ method ตรวจช่วงเวลาไม่ได้เรียก repository เลย จึงใช้ `DummyUserRepository` ที่ implement interface แบบง่าย ๆ เพื่อให้สร้าง service ได้ โดย test ยังโฟกัสเฉพาะ time logic
+`DummyUserRepository` ในข้อนี้เป็นเฉลยของโจทย์เติม dependency ใน Exercise 03: constructor ต้องรับ `IUserRepository` แต่ method ตรวจช่วงเวลาไม่ได้เรียก repository ส่วนโจทย์ใหม่ของ Exercise 04 คือ stub ที่กำหนดค่าตอบกลับให้ method ลงทะเบียนนำไปใช้จริง
 
 การกำหนดวันและเวลาแบบตายตัวด้วย `time.Date` ทำให้ test ไม่ขึ้นกับเวลาที่เครื่องกำลังรันอยู่ และไม่เกิด flaky test จาก `time.Now()`
 
@@ -44,7 +44,7 @@ Constructor ต้องรับ `IUserRepository` แต่ method ตรว�
 เขียน unit test กรณี `RegisterNewUser` สำเร็จ โดย:
 
 1. สร้าง stub ที่ implement `repository.IUserRepository`
-2. ให้ `GetUserByEmail` คืนผลว่าไม่พบ user และไม่มี error
+2. ให้ `GetUserByEmail` คืน `&model.User{}, nil` เพื่อแทนกรณีไม่พบ user ตาม contract ของบทเรียนนี้
 3. ให้ `CreateUser` สำเร็จโดยคืน `nil`
 4. สร้าง service ด้วย config และ stub
 5. เรียก `RegisterNewUser` ด้วย email/age ที่ถูกต้อง แล้วตรวจว่าไม่คืน error
@@ -53,8 +53,18 @@ Constructor ต้องรับ `IUserRepository` แต่ method ตรว�
 
 ## วิธีรัน
 
+รันจาก root ของ repository:
+
 ```bash
 go test -v ./exercise04/...
 ```
 
 โจทย์ใหม่นี้ทำได้ในไฟล์ test โดยไม่ต้องแก้ production code เมื่อเสร็จแล้วจึงเปรียบเทียบแนวทางสร้าง stub กับ Exercise 05
+
+## สถานะเริ่มต้นและเกณฑ์สำเร็จ
+
+Test เดิมครอบคลุมเวลาในช่วง ก่อนเปิด และ parse error ของเวลาเริ่ม/สิ้นสุด แต่ยังไม่มี test ของ `RegisterNewUser` ให้เพิ่ม success test โดยใช้ stub คืน `&model.User{}, nil` แล้วคาดหวัง `NoError` หาก test ไม่ผ่าน ให้บันทึก actual error และวิเคราะห์เงื่อนไขตรวจ email ซ้ำก่อนดูเฉลยใน Exercise 05 ไม่ต้องเปลี่ยน stub ให้คืน nil เพื่อทำให้ test ผ่าน
+
+ใน Exercise 05 method ลงทะเบียนเปลี่ยนชื่อเป็น `RegisterUser` และมีเฉลย success test ด้วย stub จากนั้นให้เพิ่ม test email ซ้ำด้วย stub แยกอีกตัวเพื่อเห็นโค้ดที่ต้องเพิ่มสำหรับแต่ละ case ส่วน manual mock เป็นโจทย์ของ Exercise 06
+
+[ก่อนหน้า: Exercise 03](../exercise03/README.md) · [กลับหน้าหลัก](../README.md) · [ถัดไป: Exercise 05](../exercise05/README.md)

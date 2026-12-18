@@ -1,4 +1,3 @@
-//go:generate mockgen -source=./user_db.go -destination=./mock_repository/user_db.go -package=mock_repository
 package repository
 
 import (

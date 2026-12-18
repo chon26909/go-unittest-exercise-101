@@ -148,7 +148,7 @@ func (DummyUserRepository) GetUserByEmail(
 	ctx context.Context,
 	email string,
 ) (*model.User, error) {
-	return nil, nil
+	return &model.User{}, nil
 }
 
 func (DummyUserRepository) CreateUser(
@@ -247,7 +247,7 @@ func (s *UserServiceTestSuite) TestAvailableRegistrationAiPassport_ParseAvailabl
 type StubUserRepository struct{}
 
 func (StubUserRepository) GetUserByEmail(ctx context.Context, email string) (*model.User, error) {
-	return nil, nil
+	return &model.User{}, nil
 }
 
 func (StubUserRepository) CreateUser(ctx context.Context, user model.User) error {
@@ -296,4 +296,15 @@ func (s *UserServiceTestSuite) TestRegisterUser_Success() {
 			s.Assert().ErrorIs(err, tc.expected.err)
 		})
 	}
+}
+
+// TODO: create a separate StubDuplicateEmailRepository implementing IUserRepository.
+// Keep StubUserRepository unchanged for the success case.
+func (s *UserServiceTestSuite) TestRegisterUser_DuplicateEmail() {
+	s.T().Run("duplicate email", func(t *testing.T) {
+		// Arrange: use a new stub returning a user with the same email.
+		// Act: call RegisterUser with a valid email and age.
+		// Assert: expect "email already exist".
+		t.Skip("TODO: implement duplicate-email test using a separate stub; see README")
+	})
 }
